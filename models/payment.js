@@ -1,29 +1,29 @@
 'use strict';
-const { Model } = require('sequelize');
+const { Model } = require('sequelize')
 
 module.exports = (sequelize, DataTypes) => {
-  class Payment extends Model {
-    static associate(models) {
-      // Relasi: Payment milik satu Transaction
-      Payment.belongsTo(models.Transaction, { foreignKey: 'id_transaction', as: 'transaction' });
+    class Payment extends Model {
+        static associate(models) {
+            Payment.belongsTo(models.Transaction, { foreignKey: "id_transaction", as: "transaction" })
+        }
     }
-  }
 
-  Payment.init({
-    id_payment: { type: DataTypes.BIGINT, primaryKey: true, autoIncrement: true },
-    id_transaction: DataTypes.BIGINT,
-    payment_proof: DataTypes.STRING, // path file upload
-    payment_status: { 
-      type: DataTypes.STRING, 
-      defaultValue: 'pending',
-      allowNull: false 
-    } // pending, verified, rejected
-  }, {
-    sequelize,
-    modelName: 'Payment',
-    tableName: 'payments',
-    timestamps: true
-  });
+    Payment.init({
+        id_payment: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+        id_transaction: DataTypes.INTEGER,
+        payment_proof: {
+            type: DataTypes.STRING,
+            get() {
+                const val = this.getDataValue('payment_proof')
+                return val ? `http://localhost:3000/uploads/${val}` : null
+            }
+        },
+        payment_status: { type: DataTypes.STRING, defaultValue: 'pending' }
+    }, {
+        sequelize,
+        modelName: 'Payment',
+        timestamps: true
+    })
 
-  return Payment;
-};
+    return Payment
+}

@@ -1,97 +1,112 @@
-const Validator = require("fastest-validator");
-const v = new Validator();
-const jwt = require("jsonwebtoken");
-const { response } = require("../helpers/response.formatter");
-const { User } = require("../models");
-
-//  HAPUS 'role' dari schema validasi agar client tidak bisa inject role
-const registerSchema = {
-    name: { type: "string", empty: false, min: 3, max: 100 },
-    email: { type: "email", empty: false },
-    password: { type: "string", empty: false, min: 6 }
-};
-
-const loginSchema = {
-    email: { type: "email", empty: false },
-    password: { type: "string", empty: false }
-};
+const Validator = require("fastest-validator")
+const v = new Validator()
+const { response } = require('../helpers/response.formatter')
+const { User, Customer } = require('../models')
+const passwordHash = require('password-hash')
+const jwt = require('jsonwebtoken')
+const { auth_secret } = require('../config/base.config')
 
 module.exports = {
-    register: async (req, res) => {
+    registerUser: async (req, res) => {
         try {
-            const { name, email, password } = req.body;
-            
-            // Validasi input dasar
-            const validate = v.validate({ name, email, password }, registerSchema);
-            if (validate.length > 0) {
-                return res.status(400).json(response(400, 'error validasi', validate));
+            const { name, email, password } = req.body
+
+            const schema = {
+                name: { type: "string", min: 3, max: 100 },
+                email: { type: "email" },
+                password: { type: "string", min: 6 }
             }
 
-            // Cek email duplikat
-            const existingUser = await User.findOne({ where: { email } });
-            if (existingUser) {
-                return res.status(409).json(response(409, 'email sudah terdaftar'));
+            const data = { name, email, password }
+
+            const validate = v.validate(data, schema)
+            if (validate.length > 0) {
+                return res.status(400).json(response(400, "Validasi Error", validate))
             }
+
+            const existingUser = await User.findOne({ where: { email: data.email } })
+            if (existingUser) {
+                return res.status(400).json(response(400, "Validasi Error", "Email sudah terdaftar"))
+            }
+
+            const hashedPassword = passwordHash.generate(data.password)
 
             const user = await User.create({
-                name,
-                email,
-                password,
-                role: 'user' 
-            });
+                name: data.name,
+                email: data.email,
+                password: hashedPassword,
+                role: 'user'
+            })
 
-            const userData = user.toJSON();
-            delete userData.password;
+            // buat data customer otomatis
+            await Customer.create({
+                id_user: user.id_user,
+                name: data.name,
+                telephone: '-',
+                address: '-'
+            })
 
-            return res.status(201).json(response(201, 'register berhasil', userData));
+            const result = {
+                id_user: user.id_user,
+                name: user.name,
+                email: user.email,
+                role: user.role
+            }
+
+            return res.status(201).json(response(201, "registered", result))
         } catch (error) {
-            console.error('Register Error:', error);
-            return res.status(500).json(response(500, 'server error', error.message));
+            return res.status(500).json(response(500, "Server Error", error.message))
         }
     },
 
-    login: async (req, res) => {
+    loginAuth: async (req, res) => {
         try {
-            const { email, password } = req.body;
-            const data = { email, password };
+            const { email, password } = req.body
 
-            const validate = v.validate(data, loginSchema);
+            const schema = {
+                email: { type: "email" },
+                password: { type: "string" }
+            }
+
+            const validate = v.validate({ email, password }, schema)
             if (validate.length > 0) {
-                return res.status(400).json(response(400, 'error validasi', validate));
+                return res.status(400).json(response(400, "Validasi Error", validate))
             }
 
-            const user = await User.findOne({ where: { email } });
+            const user = await User.findOne({ where: { email } })
             if (!user) {
-                return res.status(401).json(response(401, 'email atau password salah'));
+                return res.status(400).json(response(400, "Validasi Error", "Email tidak ditemukan"))
             }
 
-            if (user.password !== password) {
-                return res.status(401).json(response(401, 'email atau password salah'));
+            const passwordCheck = passwordHash.verify(password, user.password)
+            if (!passwordCheck) {
+                return res.status(400).json(response(400, "Validasi Error", "Password salah, coba lagi!"))
             }
-
-            const payload = {
-                id_user: user.id_user,
-                email: user.email,
-                role: user.role,
-                name: user.name
-            };
 
             const token = jwt.sign(
-                payload, 
-                process.env.JWT_SECRET || "rahasia_negara", 
-                { expiresIn: "24h" }
-            );
+                {
+                    id_user: user.id_user,
+                    email: user.email,
+                    name: user.name,
+                    role: user.role
+                },
+                auth_secret,
+                { expiresIn: '1d' }
+            )
 
-            const userData = user.toJSON();
-            delete userData.password;
+            const result = {
+                user: {
+                    id_user: user.id_user,
+                    name: user.name,
+                    email: user.email,
+                    role: user.role
+                },
+                token
+            }
 
-            return res.status(200).json(response(200, 'login berhasil', {
-                user: userData,
-                token: token
-            }));
+            return res.status(200).json(response(200, "success", result))
         } catch (error) {
-            console.error('Login Error:', error);
-            return res.status(500).json(response(500, 'server error', error.message));
+            return res.status(500).json(response(500, "Server Error", error.message))
         }
     }
-};
+}

@@ -10,14 +10,12 @@ const config = require(__dirname + '/../config/config.js')[env];
 const db = {};
 
 let sequelize;
-// Inisialisasi koneksi database DULU
 if (config.use_env_variable) {
   sequelize = new Sequelize(process.env[config.use_env_variable], config);
 } else {
   sequelize = new Sequelize(config.database, config.username, config.password, config);
 }
 
-// Auto-load semua model yang ada di folder ini (termasuk transaction.js & payment.js)
 fs
   .readdirSync(__dirname)
   .filter(file => {
@@ -29,20 +27,25 @@ fs
     );
   })
   .forEach(file => {
-    // Model dipanggil dengan (sequelize, DataTypes)
-    const model = require(path.join(__dirname, file))(sequelize, Sequelize.DataTypes);
-    db[model.name] = model;
-    db.Sequelize = Sequelize;
+    const models = require(path.join(__dirname, file))(sequelize, Sequelize.DataTypes);
+    
+    // jika return object (multiple models dalam 1 file)
+    if (typeof models === 'object' && !models.name) {
+      Object.keys(models).forEach(modelName => {
+        db[modelName] = models[modelName];
+      });
+    } else {
+      // jika return single model (backward compatibility)
+      db[models.name] = models;
+    }
   });
 
-// Jalankan fungsi associate untuk setiap model (untuk mengatur relasi)
 Object.keys(db).forEach(modelName => {
   if (db[modelName].associate) {
     db[modelName].associate(db);
   }
 });
 
-// Export semua object
 db.sequelize = sequelize;
 db.Sequelize = Sequelize;
 

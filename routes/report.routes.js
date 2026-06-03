@@ -1,8 +1,11 @@
-const express = require('express');
-const router = express.Router();
-const reportController = require('../controller/report.controller');
-const { verifyToken, isAdmin } = require('../middlewares/auth');
+const express = require('express')
+const router = express.Router()
 
-router.get('/transactions', verifyToken, isAdmin, reportController.exportTransactions);
+const reportController = require('../controller/report.controller')
+const { verifyToken, isAdmin } = require('../middlewares/auth')
 
-module.exports = router;
+// /reports
+router.get('/sales', verifyToken, isAdmin, reportController.getSalesReport)
+router.get('/by-category', verifyToken, isAdmin, reportController.getReportByCategory)
+
+module.exports = router

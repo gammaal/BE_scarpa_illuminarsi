@@ -1,17 +1,16 @@
-const express = require('express');
-const router = express.Router();
-const transactionController = require('../controller/transaction.controller');
-const { verifyToken, isAdmin } = require('../middlewares/auth');
-const upload = require('../middlewares/upload');
+const express = require('express')
+const router = express.Router()
 
-//       SPECIFIC ROUTES - HARUS DI ATAS dynamic routes!
-router.get('/export', verifyToken, isAdmin, transactionController.exportTransactions);
-router.get('/my-orders', verifyToken, transactionController.getMyTransactions);
+const upload = require('../middlewares/upload')
+const transactionController = require('../controller/transaction.controller')
+const { verifyToken, isAdmin } = require('../middlewares/auth')
 
-//       Dynamic routes - HARUS DI BAWAH
-router.post('/', verifyToken, upload.single('payment_proof'), transactionController.createTransaction);
-router.get('/', verifyToken, isAdmin, transactionController.getAllTransactions);
-router.get('/:id', verifyToken, transactionController.getTransactionById);
-router.put('/:id/verify', verifyToken, isAdmin, transactionController.verifyTransaction);
+// /transactions
+router.post('/', verifyToken, upload.single('payment_proof'), transactionController.createTransaction)
+router.get('/admin', verifyToken, isAdmin, transactionController.getAllTransactions)
+router.get('/my-orders', verifyToken, transactionController.getMyTransactions)
+router.get('/export', transactionController.exportTransactions)
+router.get('/:id', verifyToken, transactionController.detailTransaction)
+router.put('/admin/:id', verifyToken, isAdmin, upload.none(), transactionController.verifyTransaction)
 
-module.exports = router;
+module.exports = router

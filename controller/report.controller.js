@@ -1,102 +1,97 @@
-const { Transaction, User, Product, Payment } = require('../models');
+const { response } = require('../helpers/response.formatter')
+const { Transaction, Payment, Product, User, Customer, Category } = require('../models')
+const { Op } = require("sequelize")
 
-exports.exportTransactions = async (req, res) => {
-    try {
-        const { format } = req.query;
-        console.log(`📥 Export request: format=${format}`);
+module.exports = {
+    getSalesReport: async (req, res) => {
+        try {
+            const { start_date, end_date, id_category } = req.query
 
-        // Ambil data dengan limit (jangan ambil semua jika data banyak)
-        const transactions = await Transaction.findAll({
-            include: [
-                { model: User, as: 'user', attributes: ['name', 'email'] },
-                { model: Product, as: 'product', attributes: ['product_name', 'price'] },
-                { model: Payment, as: 'payment', attributes: ['payment_proof', 'payment_status'] }
-            ],
-            order: [['createdAt', 'DESC']],
-            limit: 100 //  Batasi 100 transaksi terbaru agar tidak berat
-        });
+            let where = { status: 'verified' }
+            let productInclude = {
+                model: Product,
+                as: 'product',
+                attributes: ['id_product', 'product_name', 'price'],
+                include: [{ model: Category, as: 'category', attributes: ['category_name'] }]
+            }
 
-        console.log(`📊 Found ${transactions.length} transactions`);
+            if (id_category) productInclude.where = { id_category: Number(id_category) }
 
-        if (format === 'pdf') {
-            await generatePDF(res, transactions);
-        } else if (format === 'csv') {
-            await generateCSV(res, transactions);
-        } else {
-            return res.status(400).json({ message: 'Format tidak valid. Gunakan pdf atau csv' });
+            if (start_date && end_date) {
+                where.createdAt = { [Op.between]: [new Date(start_date), new Date(end_date)] }
+            }
+
+            const transactions = await Transaction.findAll({
+                where,
+                include: [
+                    {
+                        model: User, as: 'user', attributes: ['id_user', 'name', 'email'],
+                        include: [{ model: Customer, as: 'customer', attributes: ['telephone', 'address'] }]
+                    },
+                    productInclude,
+                    { model: Payment, as: 'payment' }
+                ],
+                order: [['createdAt', 'DESC']]
+            })
+
+            const totalRevenue = transactions.reduce((sum, t) => sum + (t.total_price || 0), 0)
+            const totalItems = transactions.reduce((sum, t) => sum + (t.quantity || 0), 0)
+
+            const result = {
+                summary: {
+                    total_transaction: transactions.length,
+                    total_revenue: totalRevenue,
+                    total_items_sold: totalItems
+                },
+                data: transactions
+            }
+
+            return res.status(200).json(response(200, "success", result))
+        } catch (error) {
+            return res.status(500).json(response(500, "Server Error", error.message))
         }
+    },
 
-    } catch (error) {
-        console.error(' Export error:', error);
-        res.status(500).json({ 
-            message: 'Gagal export laporan', 
-            error: error.message 
-        });
-    }
-};
+    getReportByCategory: async (req, res) => {
+        try {
+            const categories = await Category.findAll({
+                include: [{
+                    model: Product,
+                    as: 'products',
+                    include: [{
+                        model: Transaction,
+                        as: 'transactions',
+                        where: { status: 'verified' },
+                        required: false,
+                        attributes: ['quantity', 'total_price']
+                    }]
+                }]
+            })
 
-// Generate PDF
-async function generatePDF(res, transactions) {
-    try {
-        const PDFDocument = require('pdfkit');
-        const doc = new PDFDocument({ margin: 40 });
-        
-        res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename=laporan-${Date.now()}.pdf`);
-        
-        doc.pipe(res);
-        
-        // Header
-        doc.fontSize(20).font('Helvetica-Bold').text('Laporan Transaksi', { align: 'center' });
-        doc.fontSize(12).font('Helvetica').text(`Tanggal: ${new Date().toLocaleDateString('id-ID')}`, { align: 'center' });
-        doc.moveDown(2);
-        
-        // Table Header
-        doc.fontSize(10).font('Helvetica-Bold').text('ID | User | Produk | Qty | Total | Status', { align: 'left' });
-        doc.moveDown(0.5);
-        
-        // Data Rows
-        transactions.forEach((t, i) => {
-            const row = `${t.id_transaction} | ${t.user?.name || '-'} | ${t.product?.product_name || '-'} | ${t.quantity} | Rp ${t.total_price?.toLocaleString('id-ID')} | ${t.status}`;
-            doc.fontSize(9).font('Helvetica').text(row);
-        });
-        
-        doc.end();
-        console.log(' PDF generated successfully');
-    } catch (error) {
-        console.error(' PDF generation error:', error);
-        throw error;
-    }
-}
+            const report = categories.map(cat => {
+                const products = cat.products || []
+                let totalSold = 0
+                let totalRevenue = 0
 
-// Generate CSV
-async function generateCSV(res, transactions) {
-    try {
-        const { Parser } = require('json2csv');
-        
-        const data = transactions.map(t => ({
-            'ID Transaksi': t.id_transaction,
-            'Tanggal': new Date(t.createdAt).toLocaleString('id-ID'),
-            'Nama User': t.user?.name || '-',
-            'Email': t.user?.email || '-',
-            'Produk': t.product?.product_name || '-',
-            'Harga Satuan': `Rp ${t.product?.price?.toLocaleString('id-ID') || 0}`,
-            'Quantity': t.quantity,
-            'Total': `Rp ${t.total_price?.toLocaleString('id-ID') || 0}`,
-            'Status': t.status,
-            'Metode Pembayaran': t.payment_method || '-',
-            'Payment Status': t.payment?.payment_status || '-'
-        }));
-        
-        const parser = new Parser();
-        const csv = parser.parse(data);
-        
-        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-        res.setHeader('Content-Disposition', `attachment; filename=laporan-${Date.now()}.csv`);
-        res.send(csv);
-        console.log(' CSV generated successfully');
-    } catch (error) {
-        console.error(' CSV generation error:', error);
-        throw error;
+                products.forEach(prod => {
+                    (prod.transactions || []).forEach(trx => {
+                        totalSold += trx.quantity
+                        totalRevenue += trx.total_price
+                    })
+                })
+
+                return {
+                    id_category: cat.id_category,
+                    category_name: cat.category_name,
+                    total_products: products.length,
+                    total_sold: totalSold,
+                    total_revenue: totalRevenue
+                }
+            })
+
+            return res.status(200).json(response(200, "success", report))
+        } catch (error) {
+            return res.status(500).json(response(500, "Server Error", error.message))
+        }
     }
 }

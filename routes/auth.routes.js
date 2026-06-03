@@ -1,9 +1,10 @@
-const express = require('express');
-const router = express.Router();
-const authController = require('../controller/auth.controller');
+const express = require('express')
+const router = express.Router()
 
-// Register & Login 
-router.post('/register', authController.register);
-router.post('/login', authController.login);
+const upload = require('../middlewares/upload')
+const authController = require('../controller/auth.controller')
 
-module.exports = router;
+router.post('/register', upload.none(), authController.registerUser)
+router.post('/login', upload.none(), authController.loginAuth)
+
+module.exports = router

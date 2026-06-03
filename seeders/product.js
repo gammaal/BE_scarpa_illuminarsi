@@ -1,0 +1,100 @@
+'use strict';
+
+module.exports = {
+    async up(queryInterface, Sequelize) {
+        await queryInterface.bulkInsert('Products', [
+            {
+                id_category: 1,
+                product_name: "Nike Air Zoom Pegasus 40",
+                price: 1850000,
+                description: "Sepatu lari dengan teknologi Air Zoom untuk kenyamanan maksimal",
+                image: null,
+                sizes: "39,40,41,42,43,44",
+                stock: 25,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            },
+            {
+                id_category: 1,
+                product_name: "Adidas Ultraboost 23",
+                price: 2350000,
+                description: "Sepatu lari dengan teknologi Boost untuk energi lebih saat berlari",
+                image: null,
+                sizes: "39,40,41,42,43,44,45",
+                stock: 20,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            },
+            {
+                id_category: 2,
+                product_name: "Nike LeBron 21",
+                price: 2800000,
+                description: "Sepatu basket signature LeBron James dengan support terbaik",
+                image: null,
+                sizes: "40,41,42,43,44,45",
+                stock: 15,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            },
+            {
+                id_category: 2,
+                product_name: "Adidas Harden Vol. 7",
+                price: 2200000,
+                description: "Sepatu basket James Harden dengan grip dan stabilitas tinggi",
+                image: null,
+                sizes: "40,41,42,43,44",
+                stock: 12,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            },
+            {
+                id_category: 3,
+                product_name: "Nike Air Force 1 '07",
+                price: 1450000,
+                description: "Sneaker klasik yang tidak pernah ketinggalan zaman",
+                image: null,
+                sizes: "38,39,40,41,42,43,44",
+                stock: 30,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            },
+            {
+                id_category: 3,
+                product_name: "Adidas Stan Smith",
+                price: 1200000,
+                description: "Sneaker casual ikonik dengan desain minimalis",
+                image: null,
+                sizes: "38,39,40,41,42,43",
+                stock: 28,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            },
+            {
+                id_category: 4,
+                product_name: "Clarks Craftmaster II",
+                price: 1650000,
+                description: "Sepatu formal kulit berkualitas tinggi untuk penampilan profesional",
+                image: null,
+                sizes: "39,40,41,42,43,44",
+                stock: 18,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            },
+            {
+                id_category: 5,
+                product_name: "Nike Metcon 9",
+                price: 1950000,
+                description: "Sepatu training untuk CrossFit dan gym dengan stabilitas luar biasa",
+                image: null,
+                sizes: "39,40,41,42,43,44",
+                stock: 22,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            },
+        ])
+    },
+
+    async down(queryInterface, Sequelize) {
+        await queryInterface.bulkDelete('Products', null, {})
+    }
+}
