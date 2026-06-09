@@ -5,6 +5,7 @@ const port = process.env.PORT || 3000
 
 const db = require('./models')
 
+// import semua routes
 const authRoutes = require('./routes/auth.routes')
 const userRoutes = require('./routes/user.routes')
 const productRoutes = require('./routes/product.routes')
@@ -14,8 +15,11 @@ const reportRoutes = require('./routes/report.routes')
 app.use(cors())
 app.use(express.json())
 app.use(express.urlencoded({ extended: true }))
+
+// folder uploads bisa diakses dari browser
 app.use('/uploads', express.static('uploads'))
 
+// daftarkan semua routes dengan prefix masing-masing
 app.use('/auth', authRoutes)
 app.use('/users', userRoutes)
 app.use('/products', productRoutes)
@@ -34,6 +38,7 @@ app.use((err, req, res, next) => {
     })
 })
 
+// koneksi ke database, lalu jalankan server
 db.sequelize.authenticate()
     .then(() => {
         console.log('database connected')

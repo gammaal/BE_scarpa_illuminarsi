@@ -110,16 +110,16 @@ module.exports = {
             const { product_name, price, stock, description, sizes, id_category } = req.body
 
             const schema = {
-                product_name: { type: "string", min: 3, max: 100 },
-                price: { type: "number", positive: true, integer: true },
-                stock: { type: "number", positive: true, integer: true },
-                description: { type: "string", optional: true, max: 500 },
-                sizes: { type: "string", optional: true, max: 100 },
-                id_category: { type: "number", positive: true, integer: true }
+                product_name: { type: 'string', min: 3, max: 100 },
+                price: { type: 'number', positive: true },
+                stock: { type: 'number', min: 0, integer: true },
+                description: { type: 'string', optional: true, max: 500 },
+                sizes: { type: 'string', optional: true, max: 100 },
+                id_category: { type: 'number', positive: true }
             }
 
             const data = {
-                product_name,
+                product_name: product_name,
                 price: Number(price),
                 stock: Number(stock),
                 description: description ?? '-',
@@ -129,18 +129,19 @@ module.exports = {
 
             const validate = v.validate(data, schema)
             if (validate.length > 0) {
-                return res.status(400).json(response(400, "Validasi Error", validate))
+                return res.status(400).json(response(400, 'Validasi Error', validate))
             }
 
-            const productBefore = await Product.findByPk(id)
-            if (!productBefore) {
-                return res.status(404).json(response(404, "Not Found", "Produk tidak ditemukan"))
+            const productLama = await Product.findByPk(id)
+            if (!productLama) {
+                return res.status(404).json(response(404, 'Not Found', 'Produk tidak ditemukan'))
             }
 
+            // kalau ada gambar baru, hapus gambar lama
             if (req.file) {
-                const oldImage = productBefore.getDataValue("image")
-                const oldPath = path.join(__dirname, "../uploads", oldImage)
-                if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath)
+                const gambarLama = productLama.getDataValue('image')
+                const pathLama = path.join(__dirname, '../uploads', gambarLama)
+                if (fs.existsSync(pathLama)) fs.unlinkSync(pathLama)
 
                 await ProductImage.update(
                     { image_url: req.file.filename },
@@ -151,11 +152,11 @@ module.exports = {
             }
 
             await Product.update(data, { where: { id_product: id } })
-            const updated = await Product.findByPk(id)
+            const dataUpdate = await Product.findByPk(id)
 
-            return res.status(200).json(response(200, "updated", updated))
+            return res.status(200).json(response(200, 'updated', dataUpdate))
         } catch (error) {
-            return res.status(500).json(response(500, "Server Error", error.message))
+            return res.status(500).json(response(500, 'Server Error', error.message))
         }
     },
 
